@@ -1,0 +1,53 @@
+[
+	{
+		"id": "belt",
+		"name": "Belt",
+		"type": "belt",
+		"key": "1",
+		"color": "#333a47",
+		"cost": 1,
+		"paint": true,
+		"unlocked": true
+	},
+
+	{
+		"id": "source",
+		"name": "Emitter",
+		"type": "source",
+		"key": "2",
+		"color": "#4a3b5a",
+		"cost": 10,
+		"unlocked": true,
+		"params": { "kind": "proton", "rate": 1 }
+	},
+
+	{
+		"id": "seller",
+		"name": "Depot",
+		"type": "seller",
+		"key": "3",
+		"label": "$",
+		"color": "#3b7a4a",
+		"cost": 10,
+		"unlocked": true
+	},
+  {
+		"id": "splitter",
+		"name": "Splitter",
+		"type": "splitter",
+		"key": "4",
+		"color": "#3a4250",
+		"cost": 5,
+		"unlocked": true,
+		"params": { "speed": 1.5, "weights": [1, 1, 1] }
+	},
+	{
+		"id": "fuser",
+		"name": "Fuser",
+		"type": "fuser",
+		"key": "5",
+		"unlocked": true,
+		"cost": 25,
+		"params": { "recipe": "helium" }
+	}
+]
