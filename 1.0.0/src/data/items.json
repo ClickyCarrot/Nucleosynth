@@ -1,5 +1,0 @@
-{
-	"proton": { "name": "Proton", "symbol": "P", "color": "#ff5555", "value": 1 },
-	"neutron": { "name": "Neutron", "symbol": "N", "color": "#aaaaaa", "value": 1 },
-	"electron": { "name": "Electron", "symbol": "e", "color": "#55aaff", "value": 1 }
-}
