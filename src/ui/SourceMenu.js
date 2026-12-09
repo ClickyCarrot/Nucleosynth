@@ -3,6 +3,8 @@ import { ITEMS } from "../data/index.js";
 import { ui } from "../state.js";
 
 export function SourceMenu({ world, selected }) {
+	const tile = world.get(selected.x, selected.y);
+	const craftTime = tile && tile.rate > 0 ? `${Number((1 / tile.rate).toFixed(2))}s` : "Stopped";
 	const choose = (kind) => {
 		const tile = world.get(selected.x, selected.y);
 		if (tile) tile.setKind(kind);
@@ -28,6 +30,10 @@ export function SourceMenu({ world, selected }) {
 					>
 						<span class="dot" style=${"background:" + item.color}></span>
 						${item.name}
+						<small>
+							<br />
+							$${item.value ?? 0}<br />${craftTime}
+						</small>
 					</button>
 				`,
 			)}

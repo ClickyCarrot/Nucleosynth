@@ -9,7 +9,6 @@
 		"paint": true,
 		"unlocked": true
 	},
-
 	{
 		"id": "source",
 		"name": "Emitter",
@@ -20,7 +19,6 @@
 		"unlocked": true,
 		"params": { "kind": "proton", "rate": 1 }
 	},
-
 	{
 		"id": "seller",
 		"name": "Depot",
@@ -31,7 +29,7 @@
 		"cost": 10,
 		"unlocked": true
 	},
-  {
+	{
 		"id": "splitter",
 		"name": "Splitter",
 		"type": "splitter",
@@ -49,5 +47,14 @@
 		"unlocked": true,
 		"cost": 25,
 		"params": { "recipe": "helium" }
+	},
+	{
+		"id": "reactor",
+		"name": "Reactor",
+		"type": "reactor",
+		"key": "6",
+		"unlocked": true,
+		"cost": 60,
+		"params": { "recipe": "water" }
 	}
 ]

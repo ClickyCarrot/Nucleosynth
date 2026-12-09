@@ -1,0 +1,47 @@
+{
+	"water": {
+		"name": "Water",
+		"symbol": "H₂O",
+		"color": "#35c7ff",
+		"inputs": { "hydrogen": 2, "oxygen": 1 },
+		"fuseTime": 4,
+		"value": 140,
+		"tier": 4
+	},
+	"methane": {
+		"name": "Methane",
+		"symbol": "CH₄",
+		"color": "#ff5fa2",
+		"inputs": { "carbon": 1, "hydrogen": 4 },
+		"fuseTime": 5,
+		"value": 130,
+		"tier": 4
+	},
+	"ammonia": {
+		"name": "Ammonia",
+		"symbol": "NH₃",
+		"color": "#7e57c2",
+		"inputs": { "nitrogen": 1, "hydrogen": 3 },
+		"fuseTime": 4.5,
+		"value": 135,
+		"tier": 4
+	},
+	"carbon_dioxide": {
+		"name": "Carbon Dioxide",
+		"symbol": "CO₂",
+		"color": "#90a4ae",
+		"inputs": { "carbon": 1, "oxygen": 2 },
+		"fuseTime": 6,
+		"value": 330,
+		"tier": 4
+	},
+	"salt": {
+		"name": "Salt",
+		"symbol": "NaCl",
+		"color": "#f0e6d2",
+		"inputs": { "sodium": 1, "chlorine": 1 },
+		"fuseTime": 8,
+		"value": 520,
+		"tier": 4
+	}
+}

@@ -2,10 +2,10 @@ import { html, useEffect } from "../../vendor/preact-htm.js";
 import { ITEMS, ELEMENTS } from "../data/index.js";
 import { ui } from "../state.js";
 
-// "2 P + 2 N", using the particle symbols from items.json
+// "2 Proton + 2 Neutron". Names are used because the particle symbols (+, 0, −) don't read well in a sum.
 const recipeText = (inputs) =>
 	Object.entries(inputs)
-		.map(([kind, n]) => `${n} ${ITEMS[kind].symbol}`)
+		.map(([kind, n]) => `${n} ${ITEMS[kind].name}`)
 		.join(" + ");
 
 export function FuserMenu({ world, selected }) {
@@ -43,8 +43,13 @@ export function FuserMenu({ world, selected }) {
 			${Object.entries(ELEMENTS).map(
 				([id, el]) => html`
 					<button key=${id} class=${tile.recipe === id ? "active" : ""} onClick=${() => choose(id)}>
-						<span class="dot" style=${"background:" + el.color}></span>
-						${el.name} <small><br /> ${recipeText(el.inputs)} <br /> ${el.fuseTime}s</small>
+						<span class="dot diamond" style=${"background:" + el.color}></span>
+						${el.name}
+						<small
+							><br />
+							${recipeText(el.inputs)} <br />
+							$${ITEMS[id]?.value ?? 0}<br />${el.fuseTime}s</small
+						>
 					</button>
 				`,
 			)}

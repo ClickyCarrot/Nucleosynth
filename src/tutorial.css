@@ -1,0 +1,231 @@
+/* Tutorial guidance */
+#tutorial-panel {
+	position: fixed;
+	left: 166px;
+	bottom: 12px;
+	z-index: 35;
+
+	width: 380px;
+	max-width: calc(100vw - 182px);
+	max-height: calc(100dvh - 24px);
+	overflow-y: auto;
+
+	box-sizing: border-box;
+	padding: 16px;
+
+	border: 1px solid #465366;
+	border-radius: 10px;
+	background: #14181ff5;
+	box-shadow: 0 8px 28px #0006;
+
+	color: #edf1f6;
+	font: 13px/1.65 monospace;
+
+	pointer-events: auto;
+	scrollbar-width: auto;
+	scrollbar-color: #465366 #14181f;
+}
+
+#tutorial-panel *,
+#tutorial-panel *::before,
+#tutorial-panel *::after {
+	box-sizing: border-box;
+}
+
+#tutorial-panel .tutorial-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+#tutorial-panel .tutorial-heading strong {
+	color: #f0be46;
+	font-size: 14px;
+}
+
+#tutorial-panel button {
+	padding: 8px 10px;
+	border: 1px solid #465366;
+	border-radius: 6px;
+	background: #222a36;
+	color: #edf1f6;
+	font: inherit;
+	line-height: 1.4;
+	cursor: pointer;
+
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease;
+}
+
+#tutorial-panel button:hover {
+	border-color: #8190a5;
+	background: #303b4b;
+}
+
+#tutorial-panel button:focus-visible,
+#tutorial-panel input:focus-visible {
+	outline: 2px solid #4fc3f7;
+	outline-offset: 3px;
+}
+
+#tutorial-panel .tutorial-heading button {
+	flex-shrink: 0;
+	font-size: 11px;
+}
+
+#tutorial-panel .tutorial-progress {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 14px;
+
+	color: #a5b0bf;
+	font-size: 11px;
+}
+
+#tutorial-panel progress {
+	flex: 1;
+	min-width: 0;
+	height: 8px;
+	overflow: hidden;
+
+	border: none;
+	border-radius: 999px;
+	background: #2a313d;
+	accent-color: #f0be46;
+}
+
+#tutorial-panel progress::-webkit-progress-bar {
+	border-radius: 999px;
+	background: #2a313d;
+}
+
+#tutorial-panel progress::-webkit-progress-value {
+	border-radius: 999px;
+	background: #f0be46;
+}
+
+#tutorial-panel progress::-moz-progress-bar {
+	border-radius: 999px;
+	background: #f0be46;
+}
+
+#tutorial-panel h2 {
+	margin: 14px 0 8px;
+	color: #edf1f6;
+	font-size: 17px;
+	line-height: 1.4;
+}
+
+#tutorial-panel p {
+	margin: 0 0 14px;
+	color: #b7c1cf;
+	overflow-wrap: anywhere;
+}
+
+#tutorial-panel .tutorial-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+#tutorial-panel .tutorial-accent {
+	border-color: #f0be4666;
+	background: #f0be4610;
+	color: #f0be46;
+}
+
+#tutorial-panel .tutorial-accent:hover {
+	border-color: #f0be46;
+	background: #f0be4620;
+}
+
+#tutorial-panel .tutorial-idle {
+	margin: 12px 0 0;
+}
+
+#tutorial-panel .tutorial-settings {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid #343d4b;
+}
+
+#tutorial-panel .tutorial-settings label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+}
+
+#tutorial-panel input[type="checkbox"] {
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: #f0be46;
+	cursor: pointer;
+}
+
+#tutorial-panel small {
+	color: #919dac;
+	font-size: 11px;
+	line-height: 1.7;
+}
+
+#tutorial-panel::-webkit-scrollbar {
+	width: 12px;
+}
+
+#tutorial-panel::-webkit-scrollbar-track {
+	background: #14181f;
+	border-radius: 10px;
+}
+
+#tutorial-panel::-webkit-scrollbar-thumb {
+	min-height: 40px;
+	border: 3px solid #14181f;
+	border-radius: 10px;
+	background: #465366;
+}
+
+#tutorial-panel::-webkit-scrollbar-thumb:hover {
+	background: #4fc3f7;
+}
+
+/* Keep guidance compact on smaller screens. */
+@media (max-width: 600px) {
+	#tutorial-panel {
+		left: 12px;
+		right: 12px;
+		bottom: 12px;
+		width: auto;
+		max-width: none;
+		max-height: 42dvh;
+		padding: 12px;
+		font-size: 12px;
+	}
+
+	#tutorial-panel h2 {
+		font-size: 15px;
+	}
+}
+
+@media (max-height: 600px) and (min-width: 601px) {
+	#tutorial-panel {
+		max-height: calc(100dvh - 24px);
+		width: 340px;
+		padding: 12px;
+		font-size: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#tutorial-panel button {
+		transition: none;
+	}
+}

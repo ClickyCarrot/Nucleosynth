@@ -1,6 +1,9 @@
 import { TILE, GRID } from "../config.js";
 import { ITEMS, MACHINE_BY_ID } from "../data/index.js";
 import { DIRS, Belt, Splitter, beltInputs, HUB } from "../core/tiles.js";
+import { ITEM_SIZE, ITEM_SCALE } from "../config.js";
+import { Input } from "../input.js";
+import { settings } from "../settings.js";
 
 // ---------- colour helpers (expect "#rrggbb" colours in items.json) ----------
 
@@ -29,27 +32,112 @@ function smooth(x, a, b) {
 }
 
 // A shaded sphere with an optional letter. Used for belt items and the source core.
-function drawParticle(g, x, y, r, item, withSymbol) {
-	const grad = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+// ---------- item looks ----------
+// Shape and belt size per item category. `scale` multiplies ITEM_SIZE.
+// Particles are circles, elements are diamonds, compounds will be larger octagons.
+const LOOK = {
+	particle: { shape: "circle" },
+	element: { shape: "diamond" },
+	compound: { shape: "octagon" },
+};
+
+// A diamond reaches further than a circle of the same r, so it is drawn this much bigger
+// to look about the same size.
+const DIAMOND_K = 1.15;
+
+// Outline of an item shape centred on (x, y). r is the nominal radius.
+function itemPath(g, shape, x, y, r) {
+	g.beginPath();
+	if (shape === "diamond") {
+		const d = r * DIAMOND_K;
+		g.moveTo(x, y - d);
+		g.lineTo(x + d, y);
+		g.lineTo(x, y + d);
+		g.lineTo(x - d, y);
+		g.closePath();
+	} else if (shape === "octagon") {
+		const R = r / Math.cos(Math.PI / 8); // corner distance, so the flat sides sit at r
+		for (let i = 0; i < 8; i++) {
+			const a = ((i + 0.5) * Math.PI) / 4;
+			const cx = x + Math.cos(a) * R;
+			const cy = y + Math.sin(a) * R;
+			if (i === 0) g.moveTo(cx, cy);
+			else g.lineTo(cx, cy);
+		}
+		g.closePath();
+	} else {
+		g.arc(x, y, r, 0, Math.PI * 2);
+	}
+}
+
+// A shaded item with an optional symbol. The shape comes from the item's category.
+// Used for belt items, the Emitter core and the Fuser/Reactor core.
+// Particle marks are drawn as strokes instead of text so they can fill the whole circle.
+// A shaded item with an optional symbol. The shape comes from the item's category.
+// Used for belt items, the Emitter core and the Fuser/Reactor core.
+function drawItemShape(g, x, y, r, item, withSymbol) {
+	const shape = LOOK[item.category]?.shape ?? "circle";
+	const ext = shape === "diamond" ? r * DIAMOND_K : r;
+
+	g.save();
+
+	const grad = g.createRadialGradient(x - ext * 0.35, y - ext * 0.4, ext * 0.1, x, y, ext);
 	grad.addColorStop(0, shade(item.color, 0.6));
 	grad.addColorStop(0.55, item.color);
 	grad.addColorStop(1, shade(item.color, -0.4));
 
-	g.beginPath();
-	g.arc(x, y, r, 0, Math.PI * 2);
+	itemPath(g, shape, x, y, r);
 	g.fillStyle = grad;
 	g.fill();
 	g.lineWidth = Math.max(1, r * 0.12);
+	g.lineJoin = "round";
 	g.strokeStyle = shade(item.color, -0.65);
 	g.stroke();
 
 	if (withSymbol && item.symbol) {
-		g.fillStyle = shade(item.color, -0.75);
-		g.font = `bold ${Math.round(r * 1.2)}px monospace`;
-		g.textAlign = "center";
-		g.textBaseline = "middle";
-		g.fillText(item.symbol, x, y + r * 0.05);
+		const markColor = shade(item.color, -0.75);
+
+		if (item.category === "particle") {
+			// Particle marks: drawn as strokes, reaching about 80% of the radius so they fill the circle
+			const reach = r * 0.78;
+			g.strokeStyle = markColor;
+			g.lineCap = "butt";
+			g.beginPath();
+
+			if (item.symbol === "+") {
+				g.lineWidth = r * 0.32;
+				g.moveTo(x - reach, y);
+				g.lineTo(x + reach, y);
+				g.moveTo(x, y - reach);
+				g.lineTo(x, y + reach);
+			} else if (item.symbol === "−") {
+				g.lineWidth = r * 0.32;
+				g.moveTo(x - reach, y);
+				g.lineTo(x + reach, y);
+			} else {
+				// "0": a tall oval ring
+				g.lineWidth = r * 0.28;
+				g.ellipse(x, y, r * 0.44, r * 0.66, 0, 0, Math.PI * 2);
+			}
+
+			g.stroke();
+		} else {
+			// Elements and compounds keep their text symbols (H, He, ...)
+			const len = [...item.symbol].length;
+			const size =
+				r *
+				(len <= 1 ? 1.15
+				: len === 2 ? 0.95
+				: 0.72);
+			g.fillStyle = markColor;
+			g.font = `bold ${Math.round(size)}px monospace`;
+			g.textAlign = "center";
+			g.textBaseline = "middle";
+			g.fillText(item.symbol, x, y + size * 0.05);
+		}
 	}
+
+	g.restore();
 }
 
 // ---------- arrow lanes ----------
@@ -189,6 +277,29 @@ function octagon(g, r) {
 	g.closePath();
 }
 
+// Same octagon as above, but the path starts at the middle of the top side and runs clockwise.
+// Used for the Reactor's progress outline, so a dash pattern starts at the top.
+function octagonTrack(g, r) {
+	g.beginPath();
+	g.moveTo(0, -r * Math.cos(Math.PI / 8));
+	for (let i = 6; i < 14; i++) {
+		const a = (((i % 8) + 0.5) * Math.PI) / 4;
+		g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+	}
+	g.closePath();
+}
+
+// Diamond (a square turned 45 degrees) centred on the origin. d is the distance from the centre
+// to each tip. Starts at the top tip and runs clockwise, which the Fuser's progress outline relies on.
+function diamondPath(g, d) {
+	g.beginPath();
+	g.moveTo(0, -d);
+	g.lineTo(d, 0);
+	g.lineTo(0, d);
+	g.lineTo(-d, 0);
+	g.closePath();
+}
+
 // Rounds one outer corner of a belt lane by painting the floor over the corner, then re-stroking
 // the rail highlight along the new curve. (cx, cy) is the corner, sx and sy point outward from it.
 function roundCorner(g, cx, cy, sx, sy, r) {
@@ -250,11 +361,40 @@ function hazardBumper(g, x, w) {
 	g.stroke();
 }
 
+// Adds the outline of a machine's housing to the current path, centred at (cx, cy) in world px.
+// Used to hide items sliding in behind the Depot hopper or the Fuser chamber.
+// Adds the outline of a machine's housing to the current path, centred at (cx, cy) in world px.
+// Used to hide items sliding in behind the Depot hopper, the Fuser diamond or the Reactor octagon.
+function housingPath(g, type, cx, cy) {
+	if (type === "fuser") {
+		const r = 24.5; // diamond tip distance plus its outline
+		g.moveTo(cx, cy - r);
+		g.lineTo(cx + r, cy);
+		g.lineTo(cx, cy + r);
+		g.lineTo(cx - r, cy);
+		g.closePath();
+	} else if (type === "reactor") {
+		const r = 20.5; // chamber octagon plus its outline
+		for (let i = 0; i < 8; i++) {
+			const a = ((i + 0.5) * Math.PI) / 4;
+			const x = cx + Math.cos(a) * r;
+			const y = cy + Math.sin(a) * r;
+			if (i === 0) g.moveTo(x, y);
+			else g.lineTo(x, y);
+		}
+		g.closePath();
+	} else {
+		const r = 17.5; // hopper plus its gold rim
+		g.moveTo(cx + r, cy);
+		g.arc(cx, cy, r, 0, Math.PI * 2);
+		g.closePath();
+	}
+}
+
 const NO_INPUTS = { 1: false, 2: false, 3: false };
 const ALL_SIDES = [true, true, true, true];
 const BAKE = 2; // baked sprites are drawn at 2x resolution so they stay sharp when zoomed in
 const BELT_FRAMES = 24; // chevrons repeat every 24px, so 24 frames make a seamless loop
-const ITEM_SIZE = 18; // belt item sprite size in px
 
 export const Renderer = {
 	canvas: null,
@@ -265,6 +405,9 @@ export const Renderer = {
 	time: 0,
 	sprites: {},
 	beltCache: new Map(),
+	lastItems: new Map(), // belt items drawn last frame, used to spot ones handed to a machine
+	sinks: [], // items sliding in behind a machine
+	lastSinkTime: null,
 
 	init(canvas) {
 		this.canvas = canvas;
@@ -285,22 +428,41 @@ export const Renderer = {
 	},
 
 	// One pre-drawn sprite per item, built from items.json
+	// One pre-drawn sprite per item, built from items.json. Each sprite remembers its own
+	// size on the belt (worldSize), so particles, elements and compounds can differ.
 	buildSprites() {
 		for (const [kind, item] of Object.entries(ITEMS)) {
 			const c = document.createElement("canvas");
 			c.width = c.height = 48;
-			drawParticle(c.getContext("2d"), 24, 24, 19, item, true);
+			drawItemShape(c.getContext("2d"), 24, 24, 19, item, true);
+			c.worldSize = ITEM_SIZE * (ITEM_SCALE[item.category] ?? 1);
 			this.sprites[kind] = c;
 		}
 	},
 
+	// Draws one item centred on (x, y) at its own size
+	drawItemSprite(kind, x, y) {
+		const s = this.sprites[kind];
+		this.ctx.drawImage(s, x - s.worldSize / 2, y - s.worldSize / 2, s.worldSize, s.worldSize);
+	},
+
 	// view = { hover, tool, dir, selected }
 	render(world, camera, view) {
-		this.time = performance.now() / 1000;
+		const now = performance.now() / 1000;
+		const dt = Math.min(Math.max(0, now - (this.lastRenderTime ?? now)), 0.1);
+
+		this.lastRenderTime = now;
+
+		if (view.screen === "game") {
+			this.time += dt;
+		}
+
+		const preferences = settings.get();
+		this.particleEffects = preferences.particleEffects;
 
 		const ctx = this.ctx;
-		const w = this.width,
-			h = this.height;
+		const w = this.width;
+		const h = this.height;
 
 		ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 		ctx.fillStyle = "#0d1015";
@@ -309,7 +471,6 @@ export const Renderer = {
 		ctx.save();
 		camera.apply(ctx, w, h);
 
-		// Visible area in world coordinates, used for culling
 		const bounds = {
 			left: camera.x - w / 2 / camera.zoom,
 			right: camera.x + w / 2 / camera.zoom,
@@ -320,10 +481,19 @@ export const Renderer = {
 		ctx.fillStyle = "#14181f";
 		ctx.fillRect(0, 0, GRID * TILE, GRID * TILE);
 
-		this.drawGrid(bounds);
+		if (preferences.gridOpacity > 0) {
+			ctx.save();
+			ctx.globalAlpha *= preferences.gridOpacity;
+			this.drawGrid(bounds);
+			ctx.restore();
+		}
+
 		this.drawTiles(world, camera, bounds);
-		this.drawSelection(view);
-		this.drawGhost(view, world);
+
+		if (view.screen === "game") {
+			this.drawSelection(view);
+			this.drawGhost(view, world);
+		}
 
 		ctx.restore();
 	},
@@ -373,6 +543,16 @@ export const Renderer = {
 				return this.drawSplitter(px, py, dir, src, labels);
 			case "fuser":
 				return this.drawFuser(
+					def,
+					px,
+					py,
+					dir,
+					src,
+					labels,
+					inputs ?? [false, false, false, false],
+				);
+			case "reactor":
+				return this.drawReactor(
 					def,
 					px,
 					py,
@@ -600,7 +780,7 @@ export const Renderer = {
 			ctx.stroke();
 		}
 
-		drawParticle(ctx, 0, 0, 9, item, labels);
+		drawItemShape(ctx, 0, 0, 8, item, labels);
 
 		ctx.restore();
 	},
@@ -616,7 +796,7 @@ export const Renderer = {
 			if (!n) continue;
 			const type = MACHINE_BY_ID[n.defId]?.type;
 			const facing = (i + 2) % 4; // the direction the neighbour must output toward
-			if (type === "belt" || type === "source" || type === "fuser") {
+			if (type === "belt" || type === "source" || type === "fuser" || type === "reactor") {
 				result[i] = n.dir === facing;
 			} else if (type === "splitter") {
 				// Output index: 0 front, 1 right, 2 left (the back, offset 2, is its input)
@@ -635,6 +815,41 @@ export const Renderer = {
 		return n.dir !== (dir + 2) % 4;
 	},
 
+	drawTransfers(world) {
+		const ctx = this.ctx;
+
+		for (const event of world.transfers) {
+			const t = Math.min(event.age / event.duration, 1);
+
+			const fromX = event.fromX * TILE + TILE / 2;
+			const fromY = event.fromY * TILE + TILE / 2;
+			const toX = event.toX * TILE + TILE / 2;
+			const toY = event.toY * TILE + TILE / 2;
+
+			const x = fromX + (toX - fromX) * t;
+			const y = fromY + (toY - fromY) * t;
+
+			const fromTile = world.get(event.fromX, event.fromY);
+			const toTile = world.get(event.toX, event.toY);
+			if (!fromTile || !toTile) continue;
+
+			const fromType = MACHINE_BY_ID[fromTile.defId]?.type;
+			const toType = MACHINE_BY_ID[toTile.defId]?.type;
+
+			ctx.save();
+
+			// Keep the moving item on the item layer, but hide it beneath both machine housings.
+			ctx.beginPath();
+			ctx.rect(x - 20, y - 20, 40, 40);
+			housingPath(ctx, fromType, fromX, fromY);
+			housingPath(ctx, toType, toX, toY);
+			ctx.clip("evenodd");
+
+			this.drawItemSprite(event.kind, x, y);
+			ctx.restore();
+		}
+	},
+
 	// True when the tile in front of a belt can take its items. If not, the belt's front end is capped.
 	// Add new machine types here as they get inputs (the Reactor, for example).
 	beltAccepts(world, x, y, dir) {
@@ -644,6 +859,7 @@ export const Renderer = {
 		switch (MACHINE_BY_ID[n.defId]?.type) {
 			case "belt":
 			case "fuser":
+			case "reactor":
 				return n.dir !== back; // can't take items through its own front
 			case "seller":
 				return true;
@@ -918,6 +1134,9 @@ export const Renderer = {
 	// fed[i] says whether side i (indexed like DIRS) has an input; unfed sides draw no chevrons.
 	// Fuser: belt-style junction around an octagonal steel chamber showing the element being made.
 	// fed[i] says whether side i (indexed like DIRS) has an input; unfed sides draw no chevrons.
+	// Fuser: belt-style junction around a diamond chamber showing the element being made.
+	// fed[i] says whether side i (indexed like DIRS) has an input; unfed sides draw no chevrons.
+	// The progress outline traces the inner edge of the diamond, starting at the top tip.
 	drawFuser(def, px, py, dir, src, labels, fed) {
 		const ctx = this.ctx;
 		const h = TILE / 2;
@@ -986,33 +1205,58 @@ export const Renderer = {
 		laneArrows(ctx, straightLane, offset);
 		ctx.restore();
 
-		// Chamber (drawn after the arrows, so they disappear under it): octagonal steel housing
-		octagon(ctx, 19);
+		// Chamber (drawn after the arrows, so they disappear under it).
+		// The four tips point at the four tile edges, so belts run straight into them.
+		ctx.save();
+		ctx.lineJoin = "round";
+		diamondPath(ctx, 22.5);
 		ctx.fillStyle = "#1a1e2a";
 		ctx.fill();
 		ctx.lineWidth = 3;
 		ctx.strokeStyle = done ? alpha(color, 0.6 + 0.4 * pulse) : "#7d88b0";
 		ctx.stroke();
 
-		// Dark core with an element-coloured edge
-		octagon(ctx, 14.5);
+		// Dark floor
+		const D = 17.5;
+		diamondPath(ctx, D);
 		ctx.fillStyle = "#0d1016";
 		ctx.fill();
-		ctx.lineWidth = 1.5;
-		ctx.strokeStyle = alpha(color, 0.5);
+
+		// Progress outline along the floor's edge: a faint track, then the coloured part on top
+		diamondPath(ctx, D);
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = "rgba(255,255,255,0.1)";
 		ctx.stroke();
 
-		// Output nozzle with arrow, same style as the Emitter, rotated to face the output direction
+		if (done || progress > 0.02) {
+			const perimeter = 4 * D * Math.SQRT2;
+			diamondPath(ctx, D);
+			if (!done) ctx.setLineDash([perimeter * progress, perimeter]);
+			ctx.strokeStyle = done ? alpha(color, 0.6 + 0.4 * pulse) : color;
+			ctx.stroke();
+		}
+		ctx.restore();
+
+		// Output nozzle with arrow, same style as the Emitter. It starts exactly where the
+		// diamond's sides reach 6.5px from the axis, so it grows out of the front tip.
 		ctx.save();
 		ctx.rotate((dir * Math.PI) / 2);
+
 		ctx.beginPath();
-		ctx.moveTo(17.5, -9);
-		ctx.lineTo(24, -7);
-		ctx.lineTo(24, 7);
-		ctx.lineTo(17.5, 9);
+		ctx.moveTo(16, -6.5);
+		ctx.lineTo(24, -5);
+		ctx.lineTo(24, 5);
+		ctx.lineTo(16, 6.5);
 		ctx.closePath();
 		ctx.fillStyle = "#0d1016";
 		ctx.fill();
+
+		// Outline on the two long sides only, so the nozzle blends into the diamond
+		ctx.beginPath();
+		ctx.moveTo(16, -6.5);
+		ctx.lineTo(24, -5);
+		ctx.moveTo(16, 6.5);
+		ctx.lineTo(24, 5);
 		ctx.lineWidth = 1.5;
 		ctx.strokeStyle = "#5a6580";
 		ctx.stroke();
@@ -1020,28 +1264,13 @@ export const Renderer = {
 		// The arrow brightens as the atom is fused, and is fully lit once it's ready to leave
 		ctx.globalAlpha *= 0.4 + 0.6 * (done ? 1 : progress);
 		ctx.beginPath();
-		ctx.moveTo(19, -4.5);
-		ctx.lineTo(23, 0);
-		ctx.lineTo(19, 4.5);
+		ctx.moveTo(17.5, -4.5);
+		ctx.lineTo(22.5, 0);
+		ctx.lineTo(17.5, 4.5);
 		ctx.closePath();
 		ctx.fillStyle = color;
 		ctx.fill();
 		ctx.restore();
-
-		// Progress ring
-		ctx.lineWidth = 2.5;
-		ctx.lineCap = "round";
-		ctx.beginPath();
-		ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
-		ctx.strokeStyle = "rgba(255,255,255,0.1)";
-		ctx.stroke();
-
-		if (done || progress > 0.02) {
-			ctx.beginPath();
-			ctx.arc(0, 0, 12.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (done ? 1 : progress));
-			ctx.strokeStyle = done ? alpha(color, 0.6 + 0.4 * pulse) : color;
-			ctx.stroke();
-		}
 
 		// Three sparks orbit the core. While fusing they keep accelerating until they hit MAX_SPEED,
 		// and when idle they wind back down to IDLE_SPEED. The angle is accumulated each frame,
@@ -1067,19 +1296,187 @@ export const Renderer = {
 		}
 		src.orbitAngle += src.orbitSpeed * dt;
 
-		ctx.fillStyle = color;
-		for (let i = 0; i < 3; i++) {
-			const a = src.orbitAngle + (i * Math.PI * 2) / 3;
-			ctx.beginPath();
-			ctx.arc(Math.cos(a) * 9.5, Math.sin(a) * 9.5, 1.4, 0, Math.PI * 2);
-			ctx.fill();
+		if (this.particleEffects !== false) {
+			ctx.fillStyle = color;
+
+			for (let i = 0; i < 3; i++) {
+				const a = src.orbitAngle + (i * Math.PI * 2) / 3;
+
+				ctx.beginPath();
+				ctx.arc(Math.cos(a) * 9.2, Math.sin(a) * 9.2, 1.4, 0, Math.PI * 2);
+				ctx.fill();
+			}
 		}
 
-		// The element itself, always at full strength
-		if (item) drawParticle(ctx, 0, 0, 7, item, labels);
+		// The element itself (a diamond), always at full strength
+		if (item) drawItemShape(ctx, 0, 0, 7.4, item, labels);
 
 		ctx.restore();
 	},
+
+	// Reactor: the original octagon chamber design, moved over from the Fuser.
+	// Not used by any machine yet. It is wired into drawTile and housingPath already.
+	drawReactor(def, px, py, dir, src, labels, fed) {
+		const ctx = this.ctx;
+		const h = TILE / 2;
+		const item = ITEMS[src.recipe ?? def.params?.recipe]; // the ghost has no recipe of its own
+		const color = item?.color ?? "#8fa3c0";
+		const progress = src.progress ?? 0;
+		const done = !!src.output;
+		const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
+		const offset = Math.floor(this.time * 1.5 * TILE) % BELT_FRAMES;
+
+		ctx.save();
+		ctx.translate(px + h, py + h);
+
+		ctx.fillStyle = "#1c2028";
+		ctx.fillRect(-h, -h, TILE, TILE);
+
+		ctx.beginPath();
+		ctx.rect(-h, -h, TILE, TILE);
+		ctx.clip();
+
+		this.paintSplitterLanes(5, "#6a7590");
+		this.paintSplitterLanes(4, "#485164");
+		this.paintSplitterLanes(0, "#2b323e");
+
+		const wash = ctx.createRadialGradient(0, 0, 6, 0, 0, 24);
+		wash.addColorStop(0, alpha(color, 0.22 + 0.1 * pulse));
+		wash.addColorStop(0.5, alpha(color, 0.22 + 0.1 * pulse));
+		wash.addColorStop(1, alpha(color, 0));
+		ctx.fillStyle = wash;
+		ctx.fillRect(-h, -h, TILE, TILE);
+
+		for (const [sx, sy] of [
+			[1, 1],
+			[1, -1],
+			[-1, 1],
+			[-1, -1],
+		]) {
+			ctx.beginPath();
+			ctx.arc(sx * 20.5, sy * 20.5, 2, 0, Math.PI * 2);
+			ctx.fillStyle = "#7d88b0";
+			ctx.fill();
+		}
+
+		for (let i = 0; i < 4; i++) {
+			if (i === dir || !fed[i]) continue;
+			ctx.save();
+			ctx.rotate((i * Math.PI) / 2);
+			ctx.beginPath();
+			ctx.rect(0, -24, 24, 48);
+			ctx.clip();
+			laneArrows(ctx, inwardLane, offset);
+			ctx.restore();
+		}
+
+		ctx.save();
+		ctx.rotate((dir * Math.PI) / 2);
+		ctx.beginPath();
+		ctx.rect(0, -24, 24, 48);
+		ctx.clip();
+		laneArrows(ctx, straightLane, offset);
+		ctx.restore();
+
+		// Octagonal steel chamber
+		octagon(ctx, 19);
+		ctx.fillStyle = "#1a1e2a";
+		ctx.fill();
+		ctx.lineWidth = 3;
+		ctx.strokeStyle = done ? alpha(color, 0.6 + 0.4 * pulse) : "#7d88b0";
+		ctx.stroke();
+
+		octagon(ctx, 14.5);
+		ctx.fillStyle = "#0d1016";
+		ctx.fill();
+		ctx.lineWidth = 1.5;
+		ctx.strokeStyle = alpha(color, 0.5);
+		ctx.stroke();
+
+		// Output nozzle with arrow
+		ctx.save();
+		ctx.rotate((dir * Math.PI) / 2);
+		ctx.beginPath();
+		ctx.moveTo(17.5, -9);
+		ctx.lineTo(24, -7);
+		ctx.lineTo(24, 7);
+		ctx.lineTo(17.5, 9);
+		ctx.closePath();
+		ctx.fillStyle = "#0d1016";
+		ctx.fill();
+		ctx.lineWidth = 1.5;
+		ctx.strokeStyle = "#5a6580";
+		ctx.stroke();
+
+		ctx.globalAlpha *= 0.4 + 0.6 * (done ? 1 : progress);
+		ctx.beginPath();
+		ctx.moveTo(19, -4.5);
+		ctx.lineTo(23, 0);
+		ctx.lineTo(19, 4.5);
+		ctx.closePath();
+		ctx.fillStyle = color;
+		ctx.fill();
+		ctx.restore();
+
+		// Progress outline along the chamber's inner edge: a faint track, then the coloured part
+		// on top. It starts at the middle of the top side and runs clockwise.
+		const TRACK_R = 13; // corner distance of the octagon the outline follows
+		ctx.save();
+		ctx.lineWidth = 2.5;
+		ctx.lineJoin = "round";
+		ctx.lineCap = "butt";
+		octagonTrack(ctx, TRACK_R);
+		ctx.strokeStyle = "rgba(255,255,255,0.1)";
+		ctx.stroke();
+
+		if (done || progress > 0.02) {
+			const perimeter = 8 * 2 * TRACK_R * Math.sin(Math.PI / 8);
+			octagonTrack(ctx, TRACK_R);
+			if (!done) ctx.setLineDash([perimeter * progress, perimeter]);
+			ctx.strokeStyle = done ? alpha(color, 0.6 + 0.4 * pulse) : color;
+			ctx.stroke();
+		}
+		ctx.restore();
+
+		// Sparks
+		const IDLE_SPEED = 1.2;
+		const MAX_SPEED = 14;
+		const ACCEL = 10;
+		const DECEL = 7;
+		const fusing = progress > 0.02;
+
+		if (src.orbitSpeed === undefined) {
+			src.orbitSpeed = IDLE_SPEED;
+			src.orbitAngle = 0;
+			src.orbitTime = this.time;
+		}
+		const dt = Math.min(this.time - src.orbitTime, 0.1);
+		src.orbitTime = this.time;
+
+		if (fusing) {
+			src.orbitSpeed = Math.min(MAX_SPEED, src.orbitSpeed + ACCEL * dt);
+		} else {
+			src.orbitSpeed = Math.max(IDLE_SPEED, src.orbitSpeed - DECEL * dt);
+		}
+		src.orbitAngle += src.orbitSpeed * dt;
+
+		if (this.particleEffects !== false) {
+			ctx.fillStyle = color;
+
+			for (let i = 0; i < 3; i++) {
+				const a = src.orbitAngle + (i * Math.PI * 2) / 3;
+
+				ctx.beginPath();
+				ctx.arc(Math.cos(a) * 9.5, Math.sin(a) * 9.5, 1.4, 0, Math.PI * 2);
+				ctx.fill();
+			}
+		}
+
+		if (item) drawItemShape(ctx, 0, 0, 7, item, labels);
+
+		ctx.restore();
+	},
+
 	// Used for any future tile type that doesn't have custom art yet
 	drawFallback(def, px, py, dir) {
 		const ctx = this.ctx;
@@ -1094,6 +1491,66 @@ export const Renderer = {
 		ctx.moveTo(cx - d.x * 10, cy - d.y * 10);
 		ctx.lineTo(cx + d.x * 10, cy + d.y * 10);
 		ctx.stroke();
+	},
+
+	// Compares last frame's belt items with this frame's. An item that vanished from a visible tile
+	// while sitting at an edge, with a Depot or Fuser on the other side, was handed to that machine,
+	// so it gets a sinking copy that carries on moving in.
+	spawnSinks(world, seen, visibleTiles) {
+		for (const [it, e] of this.lastItems) {
+			if (seen.has(it) || !visibleTiles.has(e.tile)) continue;
+			if (Math.max(Math.abs(e.px), Math.abs(e.py)) < 0.3) continue; // wasn't near an edge
+
+			// Which edge it was leaving through (DIRS order: right, down, left, up)
+			const idx =
+				Math.abs(e.px) > Math.abs(e.py) ?
+					e.px > 0 ?
+						0
+					:	2
+				: e.py > 0 ? 1
+				: 3;
+			const n = world.get(e.tile.x + DIRS[idx].x, e.tile.y + DIRS[idx].y);
+			const type = n && MACHINE_BY_ID[n.defId]?.type;
+			if (type !== "seller" && type !== "fuser" && type !== "reactor") continue;
+			this.sinks.push({
+				kind: e.kind,
+				type,
+				x: e.x,
+				y: e.y,
+				tx: n.x * TILE + TILE / 2,
+				ty: n.y * TILE + TILE / 2,
+			});
+		}
+	},
+
+	// Moves and draws the sinking items. The clip is "everything except the machine's housing",
+	// so each item slides in behind the housing and is hidden once it's underneath.
+	// Moves and draws the sinking items. The clip is "everything except the machine's housing",
+	// so each item slides in behind the housing and is hidden once it's underneath.
+	drawSinks() {
+		const SINK_SPEED = 1.5 * TILE; // px per second, same as the default belt speed
+		const ctx = this.ctx;
+		const dt = Math.min(this.time - (this.lastSinkTime ?? this.time), 0.1);
+		this.lastSinkTime = this.time;
+
+		this.sinks = this.sinks.filter((s) => {
+			const dx = s.tx - s.x;
+			const dy = s.ty - s.y;
+			const dist = Math.hypot(dx, dy);
+			const step = SINK_SPEED * dt;
+			if (dist <= step) return false; // reached the middle, fully hidden by now
+			s.x += (dx / dist) * step;
+			s.y += (dy / dist) * step;
+
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(s.x - 20, s.y - 20, 40, 40);
+			housingPath(ctx, s.type, s.tx, s.ty);
+			ctx.clip("evenodd");
+			this.drawItemSprite(s.kind, s.x, s.y);
+			ctx.restore();
+			return true;
+		});
 	},
 
 	drawTiles(world, camera, { left, right, top, bottom }) {
@@ -1118,7 +1575,7 @@ export const Renderer = {
 					t.shapeVersion = world.version;
 				}
 				inputs = t.shape;
-			} else if (type === "seller" || type === "fuser") {
+			} else if (type === "seller" || type === "fuser" || type === "reactor") {
 				inputs = this.sellerInputs(world, t.x, t.y);
 			} else if (type === "source") {
 				inputs = this.emitterLinked(world, t.x, t.y, t.dir);
@@ -1127,31 +1584,37 @@ export const Renderer = {
 		}
 
 		// Pass 2: belt items on top, so they're never cut off at tile edges
+		const seen = new Map();
 		for (const t of visible) {
 			if (!(t instanceof Belt || t instanceof Splitter)) continue;
 			const cx = t.x * TILE + TILE / 2;
 			const cy = t.y * TILE + TILE / 2;
 			for (const it of t.items) {
 				const p = t.itemPoint(it);
-				ctx.drawImage(
-					this.sprites[it.kind],
-					cx + p.x * TILE - ITEM_SIZE / 2,
-					cy + p.y * TILE - ITEM_SIZE / 2,
-					ITEM_SIZE,
-					ITEM_SIZE,
-				);
+				const x = cx + p.x * TILE;
+				const y = cy + p.y * TILE;
+				this.drawItemSprite(it.kind, x, y);
+				seen.set(it, { tile: t, kind: it.kind, x, y, px: p.x, py: p.y });
 			}
 		}
+
+		// Pass 3: items that just went into a machine keep sliding in, hidden behind its housing
+		this.spawnSinks(world, seen, new Set(visible));
+		this.lastItems = seen;
+		this.drawSinks();
+		this.drawTransfers(world);
 	},
 
 	// Outline around the source whose menu is open
 	drawSelection(view) {
-		if (!view.selected) return;
+		const target = view.tool === "rotate" ? Input.hover : view.selected;
+		if (!target) return;
+
 		const ctx = this.ctx;
 		ctx.strokeStyle = "#4fc3f7";
 		ctx.lineWidth = 3;
 		ctx.beginPath();
-		ctx.roundRect(view.selected.x * TILE + 1, view.selected.y * TILE + 1, TILE - 2, TILE - 2, 10);
+		ctx.roundRect(target.x * TILE + 1, target.y * TILE + 1, TILE - 2, TILE - 2, 10);
 		ctx.stroke();
 	},
 
@@ -1188,7 +1651,7 @@ export const Renderer = {
 		if (def.type === "belt") {
 			inputs = beltInputs(world, view.hover.x, view.hover.y, view.dir);
 			stand.capFront = !this.beltAccepts(world, view.hover.x, view.hover.y, view.dir);
-		} else if (def.type === "seller" || def.type === "fuser") {
+		} else if (def.type === "seller" || def.type === "fuser" || def.type === "reactor") {
 			inputs = this.sellerInputs(world, view.hover.x, view.hover.y);
 		} else if (def.type === "source") {
 			inputs = this.emitterLinked(world, view.hover.x, view.hover.y, view.dir);

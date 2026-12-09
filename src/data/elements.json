@@ -38,5 +38,45 @@
 		"fuseTime": 3,
 		"value": 55,
 		"tier": 2
+	},
+	"nitrogen": {
+		"name": "Nitrogen",
+		"symbol": "N",
+		"color": "#4f7cff",
+		"element": "nitrogen",
+		"inputs": { "proton": 7, "neutron": 7 },
+		"fuseTime": 3.5,
+		"value": 65,
+		"tier": 2
+	},
+	"oxygen": {
+		"name": "Oxygen",
+		"symbol": "O",
+		"color": "#ff7a59",
+		"element": "oxygen",
+		"inputs": { "proton": 8, "neutron": 8 },
+		"fuseTime": 4,
+		"value": 75,
+		"tier": 2
+	},
+	"sodium": {
+		"name": "Sodium",
+		"symbol": "Na",
+		"color": "#ffe94d",
+		"element": "sodium",
+		"inputs": { "proton": 11, "neutron": 12 },
+		"fuseTime": 5.5,
+		"value": 120,
+		"tier": 3
+	},
+	"chlorine": {
+		"name": "Chlorine",
+		"symbol": "Cl",
+		"color": "#6be37a",
+		"element": "chlorine",
+		"inputs": { "proton": 17, "neutron": 18 },
+		"fuseTime": 8.5,
+		"value": 190,
+		"tier": 3
 	}
 }
