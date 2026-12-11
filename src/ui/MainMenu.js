@@ -615,7 +615,7 @@ export function MainMenu({ onLoadSave, onNewGame, onReplayTutorial }) {
 									<h2>2. Connect your machines</h2>
 									<p>
 										Use <strong>Belts</strong> to move items in the arrow direction. Use a
-										<strong>Splitter</strong> to distribute items between its outputs.
+										<strong> Splitter</strong> to distribute items between its outputs.
 									</p>
 								</section>
 
@@ -639,7 +639,7 @@ export function MainMenu({ onLoadSave, onNewGame, onReplayTutorial }) {
 								<section>
 									<h2>5. Sell your production</h2>
 									<p>
-										Send items into a <strong>Depot</strong>
+										Send items into a <strong>Depot </strong>
 										to earn money and expand your factory.
 									</p>
 								</section>
@@ -679,8 +679,7 @@ export function MainMenu({ onLoadSave, onNewGame, onReplayTutorial }) {
 								</section>
 
 								<p class="menu-explanation">
-									Nucleosynth is a simplified chemistry-themed factory game, not a simulation of
-									real nuclear or chemical reactions.
+									I feel the need to clarify that Nucleosynth is a simplified chemistry game, not real-life where u can blow things up with uranium and plutonium. 
 								</p>
 							</main>
 						`}
@@ -693,7 +692,8 @@ export function MainMenu({ onLoadSave, onNewGame, onReplayTutorial }) {
 									<div class="menu-credit-entry">
 										<span class="menu-credit-role"> Created by </span>
 										<h2>Elijah Hensley</h2>
-										<p>All for extra credit in Chem I desperately need for an A.</p>
+										<p>All for extra credit in Chem, which I desperately need for an A</p>
+										<p>Thanks Ms. Sanchez!</p>
 									</div>
 
 									<div class="menu-credits-signature">Nucleosynth</div>
